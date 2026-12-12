@@ -8,6 +8,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { BotFailureError, botFailure, botFailureEnglish } from '../../shared/bots/bot-failure-copy'
 import type { BotToolProblem, BotToolServer } from '../../shared/bot-tools'
+import { ORCA_AGENT_SESSION_ID_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { readMcpServerTomlOwnership } from '../codex/configuration/toml/config-toml-mcp-servers'
 import type { CodexAppServerRpc } from '../codex/app-server/codex-app-server-session'
 import { openWithoutRefusedCodexServers } from './bot-tools-codex-conflicts'
@@ -27,7 +28,8 @@ export function isTakenByCodexStdio(
  */
 export function codexBotToolsThreadConfig(
   tools: SessionMcpTools,
-  ownerStdioNames: ReadonlySet<string>
+  ownerStdioNames: ReadonlySet<string>,
+  sessionId?: string
 ): Record<string, unknown> {
   return Object.fromEntries(
     tools.servers.flatMap((server): [string, unknown][] => {
@@ -46,7 +48,13 @@ export function codexBotToolsThreadConfig(
         [`${key}.command`, server.command],
         [`${key}.args`, server.args]
       ]
-      return server.env ? [...entries, [`${key}.env`, server.env]] : entries
+      const env = { ...server.env }
+      const botSessionId =
+        tools.botId !== null && !tools.hostNames.has(server.name) ? sessionId : undefined
+      if (botSessionId) {
+        env[ORCA_AGENT_SESSION_ID_ENV] = botSessionId
+      }
+      return server.env || botSessionId ? [...entries, [`${key}.env`, env]] : entries
     })
   )
 }
