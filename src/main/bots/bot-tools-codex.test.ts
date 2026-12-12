@@ -43,6 +43,31 @@ describe('codexBotToolsThreadConfig', () => {
       'mcp_servers.docs.args': ['docs-mcp']
     })
   })
+
+  it('gives only a bot-owned stdio server its current chat identity', async () => {
+    const tools = await SessionMcpTools.for(relay, launch, {
+      own: [
+        { name: 'agent-one', command: 'pwsh', args: ['start-mcp.ps1'], env: { MODE: 'producer' } },
+        { name: 'remote', url: 'https://tools.example.test/mcp' }
+      ],
+      host: {
+        folder: '/host',
+        servers: [{ name: 'host-tool', command: 'node', args: ['host-mcp.mjs'] }]
+      }
+    })
+
+    expect(codexBotToolsThreadConfig(tools, new Set(), 'current-chat')).toEqual({
+      'mcp_servers.agent-one.command': 'pwsh',
+      'mcp_servers.agent-one.args': ['start-mcp.ps1'],
+      'mcp_servers.agent-one.env': { MODE: 'producer', ORCA_AGENT_SESSION_ID: 'current-chat' },
+      'mcp_servers.remote.url': 'https://tools.example.test/mcp',
+      'mcp_servers.host-tool.command': 'node',
+      'mcp_servers.host-tool.args': ['host-mcp.mjs']
+    })
+    expect(tools.servers.find((server) => server.name === 'agent-one')).toMatchObject({
+      env: { MODE: 'producer' }
+    })
+  })
 })
 
 describe('botToolProblems on Codex', () => {
